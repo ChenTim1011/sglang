@@ -80,13 +80,14 @@ from sglang.srt.layers.quantization.unquant import (
 )
 from sglang.srt.platforms.device_mixin import DeviceCapability
 from sglang.srt.runtime_context import get_platform
-from sglang.srt.utils import is_cpu, is_cuda, is_hip, is_npu, is_xpu
+from sglang.srt.utils import is_cpu, is_cuda, is_hip, is_host_cpu_riscv, is_npu, is_xpu
 
 _is_cpu = is_cpu()
 _is_cuda = is_cuda()
 _is_npu = is_npu()
 _is_hip = is_hip()
 _is_xpu = is_xpu()
+_is_host_cpu_riscv = is_host_cpu_riscv()
 
 if TYPE_CHECKING:
     from sglang.srt.layers.moe.token_dispatcher import (
@@ -1230,6 +1231,8 @@ class CompressedTensorsConfig(QuantizationConfig):
         if _is_cpu:
             if not isinstance(
                 scheme, (CompressedTensorsW8A16Fp8, CompressedTensorsW8A8Int8)
+            ) and not (
+                _is_host_cpu_riscv and isinstance(scheme, CompressedTensorsWNA16)
             ):
                 raise RuntimeError(
                     f"{scheme.__class__.__name__} is not supported on CPU "
