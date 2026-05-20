@@ -23,6 +23,7 @@ TORCH_DTYPE_TO_KV_CACHE_STR = {
     torch.float8_e4m3fnuz: "fp8_e4m3",
     torch.float8_e5m2: "fp8_e5m2",
     torch.bfloat16: "bf16",
+    torch.int8: "int8",
 }
 
 # Quantization recipes of the NPU DSA quantized indexer cache. Unlike the
@@ -82,7 +83,7 @@ def configure_kv_cache_dtype(
     elif server_args_kv_cache_dtype in ("bf16", "bfloat16"):
         kv_cache_dtype = torch.bfloat16
     elif server_args_kv_cache_dtype == "int8":
-        # Startup checks and the NPU capability admit it for DSA on A2 only.
+        # Startup checks distinguish the Ascend DSA and RVV MHA layouts.
         kv_cache_dtype = torch.int8
     elif server_args_kv_cache_dtype in ("nvfp4", "fp4_mx_block16"):
         if hasattr(torch, "float4_e2m1fn_x2"):
@@ -122,9 +123,8 @@ def configure_kv_cache_dtype(
         # "auto" is the tag for an unquantized pool; backends gate descale on it.
         kv_cache_dtype_str = "auto"
 
-    # INT8 only exists as the packed DSA record. A draft with any other layout
-    # would cast its K/V to INT8 without scales, so it gets its own
-    # compute-dtype KV.
+    # Only DSA draft readers keep the target INT8 format. Other drafts
+    # use a separate compute-dtype KV cache.
     if (
         is_draft_worker
         and kv_cache_dtype == torch.int8

@@ -22,6 +22,7 @@ from sglang.srt.mem_cache.platform_kv_cache_dtype import (
 from sglang.srt.model_executor.cuda_graph_config import Backend, Phase, with_phase
 from sglang.srt.platforms import current_platform
 from sglang.srt.runtime_context import attn_dp_enabled_of, get_platform
+from sglang.srt.utils.device import cpu_has_rvv_support
 
 logger = logging.getLogger(__name__)
 
@@ -158,17 +159,26 @@ def handle_platform_kv_cache_dtype_compatibility(server_args: Any) -> None:
 
 
 def handle_int8_kv_cache_compatibility(server_args: Any) -> None:
-    """``--kv-cache-dtype int8`` stores the DSA MLA KV as the packed record
-    (INT8 latent | BF16 rope | per-tile scales) that arch35 stores in FP8.
-    Readers without a packed path are rejected when the pool is built, for
-    either dtype; this rejects what is specific to INT8."""
+    """Validate the RVV MHA or Ascend DSA INT8 KV cache format."""
     cfg = resolving_view(server_args)
     if cfg.kv_cache_dtype != "int8":
         return
-    if not get_platform().is_npu:
+    platform = get_platform()
+    if platform.is_cpu() and cpu_has_rvv_support():
+        prefill_backend, decode_backend = attention_backends_of(server_args)
+        if (
+            use_mla_backend(server_args)
+            or prefill_backend != "rvv"
+            or decode_backend != "rvv"
+        ):
+            raise ValueError(
+                "--kv-cache-dtype int8 on RISC-V requires RVV attention for "
+                "both MHA prefill and decode."
+            )
+        return
+    if not platform.is_npu:
         raise ValueError(
-            "--kv-cache-dtype int8 is supported on Ascend NPUs only; no other "
-            "platform has kernels that read an INT8 KV cache."
+            "--kv-cache-dtype int8 requires RVV MHA on RISC-V or DSA on Ascend."
         )
     import torch
 
