@@ -1103,6 +1103,10 @@ class UnquantizedLinearMethod(LinearMethodBase):
         x: torch.Tensor,
         bias: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
+        cpu_linear_policy = getattr(layer, "_sglang_cpu_linear_policy", None)
+        if cpu_linear_policy is not None:
+            return cpu_linear_policy.apply(layer, x, bias)
+
         # _skip_aiter_unquant marks deterministic mode; the TLX plan also varies with M.
         if (
             _use_tlx_gemm
