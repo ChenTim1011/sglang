@@ -164,8 +164,10 @@ def handle_int8_kv_cache_compatibility(server_args: Any) -> None:
     if cfg.kv_cache_dtype != "int8":
         return
     platform = get_platform()
-    if platform.is_cpu() and cpu_has_rvv_support():
-        prefill_backend, decode_backend = attention_backends_of(server_args)
+    if cfg.device == "cpu" and cpu_has_rvv_support():
+        prefill_backend, decode_backend = attention_backends_of(
+            resolved_view(server_args)
+        )
         if (
             use_mla_backend(server_args)
             or prefill_backend != "rvv"

@@ -2986,8 +2986,9 @@ class MHATokenToKVPool(KVCache, MHAKVView):
         return self._post_capture_owner.backed_bytes if self._post_capture_owner else 0
 
     def _create_int8_kv_scale_buffers(self):
-        self.has_int8_kv_scale_buffer = (
-            str(self.device) == "cpu" and self.dtype in (torch.int8, torch.uint8)
+        self.has_int8_kv_scale_buffer = str(self.device) == "cpu" and self.dtype in (
+            torch.int8,
+            torch.uint8,
         )
         if not self.has_int8_kv_scale_buffer:
             return
